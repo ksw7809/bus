@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>출퇴근 버스</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
+    body { background: #f4f6f8; color: #191f28; padding: 20px 16px; max-width: 480px; margin: 0 auto; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; background: #e5e8eb; color: #4e5968; cursor: pointer; }
+    .tab.active { background: #3182f6; color: #fff; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .stop-name { font-size: 20px; font-weight: 800; }
+    .refresh-btn { background: #fff; border: 1px solid #d1d6db; border-radius: 8px; padding: 8px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .card { background: #fff; border-radius: 16px; padding: 18px 20px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); display: flex; justify-content: space-between; align-items: center; }
+    .bus-no { font-size: 22px; font-weight: 800; color: #1b64da; }
+    .bus-type { font-size: 12px; color: #8b95a1; margin-top: 4px; }
+    .arrival-info { text-align: right; }
+    .time { font-size: 22px; font-weight: 800; color: #f04452; }
+    .time.soon { color: #00b493; }
+    .stations { font-size: 14px; color: #4e5968; margin-top: 4px; }
+    .empty { text-align: center; padding: 48px 20px; color: #8b95a1; background: #fff; border-radius: 16px; line-height: 1.6; }
+    .updated { text-align: center; font-size: 12px; color: #8b95a1; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="tabs">
+    <button class="tab" id="tab-toWork" onclick="switchMode('toWork')">출근길</button>
+    <button class="tab" id="tab-toHome" onclick="switchMode('toHome')">퇴근길</button>
+  </div>
+
+  <div class="header">
+    <div class="stop-name" id="stopName">정류장 불러오는 중...</div>
+    <button class="refresh-btn" onclick="loadBus()">새로고침</button>
+  </div>
+
+  <div id="busList"></div>
+  <div class="updated" id="updatedAt"></div>
+
+  <script>
+    // ★ 여기만 실제 정보로 수정하세요 ★
+    const CONFIG = {
+      toWork: {
+        label: "집 앞 정류장",
+        cityCode: "38320",          // 도시코드
+        nodeId: "TSB390000344",
+        targetRoutes: []            // 특정 버스만 보려면 ["113", "250"] 처럼 입력, 비우면 전체 표시
+      },
+      toHome: {
+        label: "직장 앞 정류장",
+        cityCode: "38010",          // 도시코드
+        nodeId: "CWB379000708",
+        targetRoutes: []
+      }
+    };
+
+    // 오전(12시 이전)엔 출근길, 오후엔 퇴근길 자동 선택
+    let currentMode = new Date().getHours() < 12 ? "toWork" : "toHome";
+
+    function switchMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+      document.getElementById(`tab-${mode}`).classList.add("active");
+      loadBus();
+    }
+
+    async function loadBus() {
+      const cfg = CONFIG[currentMode];
+      document.getElementById("stopName").textContent = cfg.label;
+      const listEl = document.getElementById("busList");
+
+      try {
+        const res = await fetch(`/.netlify/functions/bus?cityCode=${cfg.cityCode}&nodeId=${cfg.nodeId}`);
+        const data = await res.json();
+
+        const rawItem = data?.response?.body?.items?.item;
+        let buses = !rawItem ? [] : Array.isArray(rawItem) ? rawItem : [rawItem];
+
+        // 지정된 노선만 필터링 (설정된 경우)
+        if (cfg.targetRoutes.length > 0) {
+          buses = buses.filter(b => cfg.targetRoutes.includes(String(b.routeno)));
+        }
+
+        // 도착 임박 순 정렬
+        buses.sort((a, b) => Number(a.arrtime) - Number(b.arrtime));
+
+        if (buses.length === 0) {
+          listEl.innerHTML = `<div class="empty">현재 도착 예정인 버스가 없습니다.<br/>잠시 후 다시 새로고침해 주세요.</div>`;
+        } else {
+          listEl.innerHTML = buses.map(bus => {
+            const min = Math.floor(Number(bus.arrtime) / 60);
+            const isSoon = min <= 2;
+            const timeText = min < 1 ? "곧 도착" : `${min}분 후`;
+            return `
+              <div class="card">
+                <div>
+                  <div class="bus-no">${bus.routeno}번</div>
+                  <div class="bus-type">${bus.routetp || "농어촌버스"}</div>
+                </div>
+                <div class="arrival-info">
+                  <div class="time ${isSoon ? "soon" : ""}">${timeText}</div>
+                  <div class="stations">${bus.arrprevstationcnt}정거장 전</div>
+                </div>
+              </div>
+            `;
+          }).join("");
+        }
+
+        const now = new Date();
+        document.getElementById("updatedAt").textContent =
+          `마지막 업데이트: ${now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} (30초마다 자동 갱신)`;
+      } catch (e) {
+        listEl.innerHTML = `<div class="empty">도착 정보를 불러오지 못했습니다.</div>`;
+      }
+    }
+
+    switchMode(currentMode);
+    setInterval(loadBus, 30000); // 30초 자동 새로고침
+  </script>
+</body>
+</html>
