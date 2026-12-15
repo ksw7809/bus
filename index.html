@@ -9,8 +9,8 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif; }
     body { background: #f4f6f8; color: #191f28; padding: 20px 16px; max-width: 480px; margin: 0 auto; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
-    .tab { flex: 1; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; background: #e5e8eb; color: #4e5968; cursor: pointer; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 13px 6px; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; background: #e5e8eb; color: #4e5968; cursor: pointer; word-break: keep-all; }
     .tab.active { background: #3182f6; color: #fff; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .stop-name { font-size: 20px; font-weight: 800; }
@@ -28,8 +28,9 @@
 </head>
 <body>
   <div class="tabs">
-    <button class="tab" id="tab-toWork" onclick="switchMode('toWork')">출근길</button>
-    <button class="tab" id="tab-toHome" onclick="switchMode('toHome')">퇴근길</button>
+    <button class="tab" id="tab-home" onclick="switchMode('home')">벽산블루밍</button>
+    <button class="tab" id="tab-naeseo" onclick="switchMode('naeseo')">내서초</button>
+    <button class="tab" id="tab-shinwoo" onclick="switchMode('shinwoo')">신우타워</button>
   </div>
 
   <div class="header">
@@ -41,24 +42,28 @@
   <div class="updated" id="updatedAt"></div>
 
   <script>
-    // ★ 여기만 실제 정보로 수정하세요 ★
     const CONFIG = {
-      toWork: {
-        label: "집 앞 정류장",
-        cityCode: "38320",          // 도시코드
+      home: {
+        label: "집앞 벽산블루밍",
+        cityCode: "38320",
         nodeId: "TSB390000344",
-        targetRoutes: []            // 특정 버스만 보려면 ["113", "250"] 처럼 입력, 비우면 전체 표시
+        targetRoutes: []
       },
-      toHome: {
-        label: "직장 앞 정류장",
-        cityCode: "38010",          // 도시코드
+      naeseo: {
+        label: "내서초등학교",
+        cityCode: "38010",
         nodeId: "CWB379000708",
+        targetRoutes: []
+      },
+      shinwoo: {
+        label: "신우타워",
+        cityCode: "38010",
+        nodeId: "CWB379000327",
         targetRoutes: []
       }
     };
 
-    // 오전(12시 이전)엔 출근길, 오후엔 퇴근길 자동 선택
-    let currentMode = new Date().getHours() < 12 ? "toWork" : "toHome";
+    let currentMode = "home";
 
     function switchMode(mode) {
       currentMode = mode;
@@ -79,12 +84,10 @@
         const rawItem = data?.response?.body?.items?.item;
         let buses = !rawItem ? [] : Array.isArray(rawItem) ? rawItem : [rawItem];
 
-        // 지정된 노선만 필터링 (설정된 경우)
         if (cfg.targetRoutes.length > 0) {
           buses = buses.filter(b => cfg.targetRoutes.includes(String(b.routeno)));
         }
 
-        // 도착 임박 순 정렬
         buses.sort((a, b) => Number(a.arrtime) - Number(b.arrtime));
 
         if (buses.length === 0) {
@@ -118,7 +121,7 @@
     }
 
     switchMode(currentMode);
-    setInterval(loadBus, 30000); // 30초 자동 새로고침
+    setInterval(loadBus, 30000);
   </script>
 </body>
 </html>
